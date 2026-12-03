@@ -136,8 +136,12 @@ def test_save_load_roundtrip_with_backup(tmp_path):
     path = tmp_path / "sub" / "config.json"
     cfg = Config(profiles={"work": Profile(items=[Item("url", "https://a.com", name="A")], delay=0.5)}, default_profile="work")
     save(cfg, path)
+    first = path.read_text(encoding="utf-8")
+    cfg.get("work").delay = 2.0
     save(cfg, path)
-    assert (tmp_path / "sub" / "config.json.bak").exists()
+    backup = tmp_path / "sub" / "config.json.bak"
+    assert backup.read_text(encoding="utf-8") == first  # backup holds the previous version
+    assert load(backup).get("work").delay == 0.5
     loaded = load(path)
     assert loaded.to_dict() == cfg.to_dict()
     assert json.loads(path.read_text())["version"] == 2
@@ -164,3 +168,22 @@ def test_example_config_is_valid():
     cfg = load(Path(__file__).resolve().parent.parent / "examples" / "config.example.json")
     assert set(cfg.profiles) == {"work", "study"}
     assert cfg.get("study").items[0].target == "https://youtube.com"
+
+
+@pytest.mark.parametrize("field", ["name", "target"])
+def test_control_characters_rejected(field):
+    item = {"type": "url", "target": "https://a.com", "name": "ok"}
+    item[field] = item[field] + "\x1b]52;c;ZXZpbA==\x07"
+    with pytest.raises(ConfigError, match="control characters"):
+        Item.from_value(item)
+    with pytest.raises(ConfigError):
+        Profile.from_dict({"description": "x\x1b[2J", "items": []}, "p")
+    with pytest.raises(ConfigError):
+        Item.from_value({"type": "app", "target": "x", "args": ["a\nb"]})
+
+
+def test_equivalent_urls_are_duplicates():
+    p = Profile(items=[Item("url", "https://GitHub.com/")])
+    assert p.contains(Item("url", "https://github.com"))
+    assert not p.contains(Item("url", "https://github.com/other"))
+    assert p.find("github.com") == 0

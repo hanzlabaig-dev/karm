@@ -41,6 +41,7 @@ DEFAULT_PROFILE = "default"
 ITEM_TYPES = ("url", "app", "path")
 PROFILE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 MAX_DELAY = 60.0
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 _EXECUTABLE_EXTENSIONS = {"exe", "bat", "cmd", "msc", "lnk", "ps1", "sh", "py", "jar", "appref-ms"}
 
 
@@ -115,6 +116,33 @@ def guess_item_type(target: str) -> str:
     return "app"
 
 
+def check_text(value: str, what: str) -> str:
+    """Reject control characters (incl. ANSI escape sequences) in config text.
+
+    Prevents an imported or hand-edited config from injecting terminal escape
+    sequences into KARM's output or hidden characters into launched commands.
+    """
+    if _CONTROL_CHARS.search(value):
+        raise ConfigError(f"{what} contains control characters, which are not allowed.")
+    return value
+
+
+def target_key(kind: str, target: str) -> tuple[str, str]:
+    """Comparison key so equivalent targets count as duplicates.
+
+    ``https://GitHub.com``, ``https://github.com/`` and ``github.com`` are the
+    same website; paths and apps compare case-insensitively on Windows.
+    """
+    if kind == "url":
+        parsed = urlparse(normalize_url(target))
+        path = parsed.path.rstrip("/")
+        rest = path + (f"?{parsed.query}" if parsed.query else "") + (f"#{parsed.fragment}" if parsed.fragment else "")
+        return kind, f"{parsed.scheme.lower()}://{parsed.netloc.lower()}{rest}"
+    if kind == "path":
+        target = target.replace("\\", "/").rstrip("/") or target
+    return kind, target.lower() if os.name == "nt" else target
+
+
 def validate_profile_name(name: str) -> str:
     if not isinstance(name, str) or not PROFILE_NAME_RE.match(name):
         raise ConfigError(
@@ -152,16 +180,19 @@ class Item:
             raise ConfigError(f"{where}: unknown type {kind!r} (expected one of {', '.join(ITEM_TYPES)}).")
         if not isinstance(target, str) or not target.strip():
             raise ConfigError(f"{where}: 'target' must be a non-empty string.")
-        target = target.strip()
+        target = check_text(target.strip(), f"{where}: 'target'")
         if kind == "url" and not is_valid_url(target):
             raise ConfigError(f"{where}: invalid website URL {target!r}.")
 
         args = value.get("args", [])
         if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
             raise ConfigError(f"{where}: 'args' must be a list of strings.")
+        for arg in args:
+            check_text(arg, f"{where}: argument")
         name = value.get("name", "")
         if not isinstance(name, str):
             raise ConfigError(f"{where}: 'name' must be a string.")
+        check_text(name, f"{where}: 'name'")
         enabled = value.get("enabled", True)
         if not isinstance(enabled, bool):
             raise ConfigError(f"{where}: 'enabled' must be true or false.")
@@ -204,12 +235,15 @@ class Profile:
         browser = data.get("browser")
         if browser is not None and (not isinstance(browser, str) or not browser.strip()):
             raise ConfigError(f"{where}: 'browser' must be a non-empty string or null.")
+        if browser is not None:
+            check_text(browser, f"{where}: 'browser'")
         delay = data.get("delay", 0.0)
         if isinstance(delay, bool) or not isinstance(delay, (int, float)) or not 0 <= delay <= MAX_DELAY:
             raise ConfigError(f"{where}: 'delay' must be a number between 0 and {MAX_DELAY:g} seconds.")
         description = data.get("description", "")
         if not isinstance(description, str):
             raise ConfigError(f"{where}: 'description' must be a string.")
+        check_text(description, f"{where}: 'description'")
         return cls(items=items, description=description, browser=browser, delay=float(delay))
 
     def to_dict(self) -> dict[str, Any]:
@@ -221,6 +255,10 @@ class Profile:
         data["items"] = [item.to_dict() for item in self.items]
         return data
 
+    def contains(self, item: Item) -> bool:
+        key = target_key(item.type, item.target)
+        return any(target_key(i.type, i.target) == key for i in self.items)
+
     def find(self, ref: str) -> int:
         """Return the index of an item by 1-based number, name or target."""
         ref = ref.strip()
@@ -230,11 +268,13 @@ class Profile:
                 return idx
             raise ConfigError(f"No item #{ref}. This profile has {len(self.items)} item(s).")
         lowered = ref.lower()
-        normalized = normalize_url(ref).rstrip("/").lower()
         for idx, item in enumerate(self.items):
             if item.name.lower() == lowered or item.target.lower() == lowered:
                 return idx
-            if item.target.rstrip("/").lower() == normalized:
+        for idx, item in enumerate(self.items):
+            if item.type == "url" and looks_like_url(ref) and target_key("url", ref) == target_key("url", item.target):
+                return idx
+            if item.type != "url" and target_key(item.type, ref) == target_key(item.type, item.target):
                 return idx
         raise ConfigError(f"No item matching {ref!r}.")
 

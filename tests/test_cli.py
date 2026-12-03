@@ -66,12 +66,16 @@ def test_add_list_remove(cfg, capsys):
     assert main(["rm", "9"]) == 1
 
 
-def test_open_and_dry_run(cfg, opened):
+def test_open_and_dry_run(cfg, opened, capsys):
     main(["add", "https://a.com"])
     main(["add", "https://b.com"])
     main(["disable", "2"])
+    capsys.readouterr()
     assert main(["--dry-run"]) == 0
     assert opened == []
+    preview = capsys.readouterr().out
+    assert "https://a.com" in preview  # enabled item is listed
+    assert "https://b.com" not in preview  # disabled item is not
     assert main([]) == 0
     assert opened == [("https://a.com", None)]
 
@@ -196,3 +200,39 @@ def test_resolve_browser():
     assert launcher.resolve_browser("default") is None
     with pytest.raises(LookupError):
         launcher.resolve_browser("definitely-not-a-browser-xyz")
+
+
+def test_add_rejects_equivalent_url(cfg):
+    assert main(["add", "https://github.com/"]) == 0
+    assert main(["add", "github.com"]) == 1
+    assert len(load(cfg).get().items) == 1
+
+
+def test_export_refuses_active_config(cfg):
+    main(["add", "https://a.com", "-p", "work"])
+    main(["add", "https://b.com", "-p", "home"])
+    assert main(["export", str(cfg), "-p", "work", "--force"]) == 1
+    assert set(load(cfg).profiles) == {"work", "home"}
+
+
+def test_import_asks_before_adding_apps(cfg, tmp_path, monkeypatch):
+    src = tmp_path / "shared.json"
+    src.write_text(json.dumps({"version": 2, "profiles": {"x": {"items": [{"type": "app", "target": "calc"}]}}}))
+    monkeypatch.setattr("builtins.input", lambda prompt="": "n")
+    assert main(["import", str(src)]) == 1
+    assert not cfg.exists()
+    assert main(["import", str(src), "--yes"]) == 0
+    assert load(cfg).get("x").items[0].target == "calc"
+
+
+def test_concurrent_change_is_not_overwritten(cfg):
+    from karm.cli import Context
+
+    main(["add", "https://a.com"])
+    ctx = Context(cfg)
+    config = ctx.load()
+    main(["add", "https://other-process.com"])  # another process saves meanwhile
+    config.get().items.clear()
+    with pytest.raises(cli.ConfigError, match="changed by another program"):
+        ctx.save(config)
+    assert len(load(cfg).get().items) == 2

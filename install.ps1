@@ -73,9 +73,17 @@ try {
         $checksumText = (Invoke-WebRequest -Uri $checksumUrl -UseBasicParsing).Content
         if ($checksumText -is [byte[]]) { $checksumText = [Text.Encoding]::UTF8.GetString($checksumText) }
         $expected = ($checksumText.Trim() -split "\s+")[0].ToLowerInvariant()
+        if ($expected -notmatch '^[0-9a-f]{64}$') { throw "The published checksum file is malformed." }
     }
     catch {
-        Write-Host "No checksum published for this release; skipping SHA-256 verification." -ForegroundColor Yellow
+        $status = $null
+        if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+        if ($status -eq 404) {
+            Write-Host "No checksum published for this release; skipping SHA-256 verification." -ForegroundColor Yellow
+        }
+        else {
+            throw "Could not download the checksum file to verify karm.exe ($($_.Exception.Message)). Installation stopped for safety."
+        }
     }
     if ($expected) {
         $actual = (Get-FileHash -LiteralPath $tempFile -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -38,7 +38,19 @@ cross-platform workspace launcher.
 - Linux/macOS now use `$XDG_CONFIG_HOME/KARM/config.json` (`~/.config/KARM`).
 - PyInstaller build no longer uses UPX (fewer antivirus false positives).
 
+### Security
+- Config text (names, targets, arguments, descriptions, browsers) may not contain control
+  characters, and output is sanitized, so a shared config cannot inject terminal escape sequences.
+- `karm import` lists every application item and asks before importing it (`--yes` to skip).
+- Saves are refused if another program changed the config meanwhile, so updates are never lost.
+- `karm export` refuses to overwrite the active config or its backup; exports are written atomically.
+- Installer stops when the checksum can't be downloaded for any reason other than "not published",
+  and rejects malformed checksum files.
+- Release workflow: the tag is passed as data (no script injection), building runs with a
+  read-only token, and only a separate publish job (which runs no project code) can write.
+
 ### Fixed
+- Equivalent URLs (`github.com`, `https://GitHub.com/`) are now detected as duplicates.
 - The installer no longer closes the PowerShell window on failure when run via `irm | iex`.
 - JSON files saved with a UTF-8 BOM (e.g. by Notepad) now load correctly.
 - Build artifacts (`build/`, `dist/`) are no longer committed to the repository.

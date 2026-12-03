@@ -205,7 +205,8 @@ migrated into a `default` profile automatically the first time it is loaded.
 - **Desktop shortcut per profile:** create a shortcut to `karm.exe` and add the profile
   name as an argument, e.g. `...\KARM\karm.exe study`.
 - **Share a setup with your team:** `karm export team.json -p work`, then teammates run
-  `karm import team.json`.
+  `karm import team.json`. Only import files from people you trust: KARM lists any
+  application items in the file and asks before importing them.
 
 ## Updating
 

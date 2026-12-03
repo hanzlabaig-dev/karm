@@ -54,6 +54,19 @@ def set_colors(enabled: bool) -> None:
     _enabled = enabled
 
 
+_CONTROL = None
+
+
+def clean(text: str) -> str:
+    """Replace control characters so untrusted text can't inject terminal escapes."""
+    global _CONTROL
+    if _CONTROL is None:
+        import re
+
+        _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+    return _CONTROL.sub("?", text)
+
+
 def paint(text: str, *styles: str) -> str:
     if not colors_enabled() or not styles:
         return text

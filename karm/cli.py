@@ -21,6 +21,7 @@ from karm.config import (
     ConfigError,
     Item,
     Profile,
+    check_text,
     default_config_path,
     guess_item_type,
     is_valid_url,
@@ -55,17 +56,46 @@ examples:
 # Helpers
 # --------------------------------------------------------------------------- #
 class Context:
+    """Loads and saves the config, guarding against lost concurrent updates.
+
+    The file's fingerprint is recorded when it is loaded; if another KARM
+    process changes the file before we save, the save is refused instead of
+    silently overwriting the other change.
+    """
+
     def __init__(self, config_path: Path):
         self.path = config_path
+        self._fingerprint: bytes | None = None
+        self._loaded = False
+
+    def _read_fingerprint(self) -> bytes | None:
+        try:
+            return self.path.read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise ConfigError(f"Could not read {self.path}: {exc}") from exc
 
     def load(self) -> Config:
+        self._fingerprint = self._read_fingerprint()
+        self._loaded = True
         return load(self.path)
 
     def load_or_new(self) -> Config:
-        return self.load() if self.path.exists() else Config()
+        if self.path.exists():
+            return self.load()
+        self._fingerprint = None
+        self._loaded = True
+        return Config()
 
     def save(self, config: Config) -> None:
+        if self._loaded and self._read_fingerprint() != self._fingerprint:
+            raise ConfigError(
+                f"{self.path} was changed by another program while KARM was running. "
+                "Nothing was saved - please run the command again."
+            )
         save(config, self.path)
+        self._fingerprint = self._read_fingerprint()
 
 
 def _parse_delay(value: str) -> float:
@@ -79,9 +109,12 @@ def _parse_delay(value: str) -> float:
 
 
 def _build_item(target: str, kind: str | None, name: str = "", args: list[str] | None = None) -> Item:
-    target = target.strip()
+    target = check_text(target.strip(), "Target")
     if not target:
         raise ConfigError("Target cannot be empty.")
+    check_text(name, "Name")
+    for arg in args or []:
+        check_text(arg, "Argument")
     kind = kind or guess_item_type(target)
     if kind == "url":
         target = normalize_url(target)
@@ -92,11 +125,11 @@ def _build_item(target: str, kind: str | None, name: str = "", args: list[str] |
 
 def _describe(item: Item) -> str:
     kind = ui.paint(f"{item.type:<4}", {"url": "blue", "app": "magenta", "path": "yellow"}[item.type])
-    text = item.target
+    text = ui.clean(item.target)
     if item.args:
-        text += " " + " ".join(shlex.quote(a) for a in item.args)
+        text += " " + " ".join(shlex.quote(ui.clean(a)) for a in item.args)
     if item.name:
-        text = f"{ui.paint(item.name, 'bold')}  {ui.paint(text, 'dim')}"
+        text = f"{ui.paint(ui.clean(item.name), 'bold')}  {ui.paint(text, 'dim')}"
     if not item.enabled:
         text += ui.paint("  (disabled)", "dim")
     return f"{kind}  {text}"
@@ -107,9 +140,9 @@ def _print_profile(name: str, profile: Profile, is_default: bool) -> None:
     ui.heading(f"{name}{marker}")
     meta = []
     if profile.description:
-        meta.append(profile.description)
+        meta.append(ui.clean(profile.description))
     if profile.browser:
-        meta.append(f"browser: {profile.browser}")
+        meta.append(f"browser: {ui.clean(profile.browser)}")
     if profile.delay:
         meta.append(f"delay: {profile.delay:g}s")
     if meta:
@@ -205,7 +238,7 @@ def run_setup(ctx: Context, profile_name: str | None) -> int:
         except ConfigError as exc:
             ui.error(str(exc))
             continue
-        if any(i.target == item.target and i.type == item.type for i in items):
+        if Profile(items=items).contains(item):
             ui.warn("Already in this profile - skipped.")
             continue
         items.append(item)
@@ -234,7 +267,7 @@ def cmd_add(ctx: Context, args: argparse.Namespace) -> int:
     profile = config.ensure(args.profile)
     name = args.profile or config.default_profile
     item = _build_item(args.target, args.type, args.name or "", args.arg)
-    if not args.allow_duplicate and any(i.type == item.type and i.target == item.target for i in profile.items):
+    if not args.allow_duplicate and profile.contains(item):
         ui.warn(f"{item.target} is already in '{name}'. Use --allow-duplicate to add it anyway.")
         return 1
     if args.position:
@@ -371,16 +404,40 @@ def cmd_export(ctx: Context, args: argparse.Namespace) -> int:
         sys.stdout.write(text)
         return 0
     out = Path(args.file).expanduser()
+    if _same_file(out, ctx.path) or _same_file(out, ctx.path.with_name(ctx.path.name + ".bak")):
+        raise ConfigError("Refusing to export over KARM's own configuration or its backup. Choose another file.")
     if out.exists() and not args.force:
         raise ConfigError(f"{out} already exists. Use --force to overwrite.")
-    out.write_text(text, encoding="utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(f".{out.name}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, out)
     ui.success(f"Exported to {out}.")
     return 0
 
 
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        return a.resolve() == b.resolve()
+    except OSError:
+        return False
+
+
 def cmd_import(ctx: Context, args: argparse.Namespace) -> int:
     source = Path(args.file).expanduser()
+    if _same_file(source, ctx.path):
+        raise ConfigError("That file is already your active configuration.")
     incoming = load(source)
+    apps = [(n, i) for n, p in incoming.profiles.items() for i in p.items if i.type == "app"]
+    if apps:
+        # Imported apps run programs on this computer when a profile is opened: show them first.
+        ui.warn(f"This file contains {len(apps)} application item(s) that will run programs when opened:")
+        for name, item in apps:
+            line = ui.clean(item.target) + "".join(" " + shlex.quote(ui.clean(a)) for a in item.args)
+            ui.info(f"    [{name}] {line}")
+        if not args.yes and not ui.confirm("Import them?", default=False):
+            ui.info("Cancelled. Nothing was imported.")
+            return 1
     if args.replace or not ctx.path.exists():
         config = incoming
     else:
@@ -391,8 +448,9 @@ def cmd_import(ctx: Context, args: argparse.Namespace) -> int:
                     ui.warn(f"Skipped existing profile '{name}'.")
                     continue
                 current = config.profiles[name]
-                seen = {(i.type, i.target) for i in current.items}
-                current.items.extend(i for i in profile.items if (i.type, i.target) not in seen)
+                for item in profile.items:
+                    if not current.contains(item):
+                        current.items.append(item)
             else:
                 config.profiles[name] = profile
     ctx.save(config)
@@ -418,7 +476,8 @@ def cmd_edit(ctx: Context, args: argparse.Namespace) -> int:
     if os.path.basename(cmd[0]).lower().startswith("code"):
         ui.info(ui.paint("Tip: set EDITOR=\"code --wait\" so KARM can validate after you close the file.", "dim"))
     try:
-        subprocess.call(cmd)
+        # The editor comes from the user's own EDITOR/VISUAL variable and runs without a shell.
+        subprocess.call(cmd)  # noqa: S603  # nosec B603
     except OSError as exc:
         raise ConfigError(f"Could not start editor {cmd[0]!r}: {exc}") from exc
     try:
@@ -582,6 +641,7 @@ def build_parser() -> argparse.ArgumentParser:
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--replace", action="store_true", help="replace the whole configuration")
     mode.add_argument("--skip-existing", action="store_true", help="do not touch profiles that already exist")
+    p.add_argument("-y", "--yes", action="store_true", help="import application items without asking")
     p.set_defaults(func=cmd_import)
 
     p = sub.add_parser("edit", help="open the config file in your editor")
