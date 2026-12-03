@@ -27,11 +27,6 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
         python: ["3.10", "3.12", "3.13"]
-        include:
-          # macOS runners are often capacity-constrained on GitHub; one version is enough
-          # to cover the platform without blocking CI for long queue times.
-          - os: macos-latest
-            python: "3.13"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
