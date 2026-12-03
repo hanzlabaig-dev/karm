@@ -9,11 +9,11 @@
     No administrator rights are required.
 
 .EXAMPLE
-    irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/install.ps1 | iex
+    irm https://raw.githubusercontent.com/psjdeveloper/karm/main/install.ps1 | iex
 
 .EXAMPLE
     # Install a specific version
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/install.ps1))) -Version v2.0.0
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/psjdeveloper/karm/main/install.ps1))) -Version v2.0.0
 #>
 param(
     [string]$Version = $env:KARM_VERSION,
@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # makes Invoke-WebRequest dramatically faster on PS 5.1
 
-$repo = "hanzlabaig-dev/karm"
+$repo = "psjdeveloper/karm"
 $assetName = "karm.exe"
 
 if ([string]::IsNullOrWhiteSpace($Version) -or $Version -eq "latest") {

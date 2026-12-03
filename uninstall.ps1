@@ -3,11 +3,11 @@
     Removes KARM for the current Windows user.
 
 .EXAMPLE
-    irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/uninstall.ps1 | iex
+    irm https://raw.githubusercontent.com/psjdeveloper/karm/main/uninstall.ps1 | iex
 
 .EXAMPLE
     # Also delete your saved workspace configuration
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/uninstall.ps1))) -RemoveConfig
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/psjdeveloper/karm/main/uninstall.ps1))) -RemoveConfig
 #>
 param(
     [switch]$RemoveConfig,

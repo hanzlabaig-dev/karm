@@ -5,7 +5,7 @@ Thanks for helping make KARM better!
 ## Development setup
 
 ```bash
-git clone https://github.com/hanzlabaig-dev/karm
+git clone https://github.com/psjdeveloper/karm
 cd karm
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |   macOS/Linux: source .venv/bin/activate

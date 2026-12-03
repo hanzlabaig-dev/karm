@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Set it once. Get to work. Open your websites, apps and folders with one command."
 readme = "README.md"
 requires-python = ">=3.9"
-authors = [{ name = "Hanzla Baig", email = "Hanzlabaig.real@gmail.com" }]
+authors = [{ name = "Prasoon" }, { name = "Hanzla Baig", email = "Hanzlabaig.real@gmail.com" }]
 keywords = ["cli", "productivity", "workspace", "launcher", "automation"]
 classifiers = [
     "Environment :: Console",
@@ -28,8 +28,8 @@ dev = ["pytest>=7", "pytest-cov", "ruff", "pyinstaller>=6"]
 karm = "karm.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/hanzlabaig-dev/karm"
-Issues = "https://github.com/hanzlabaig-dev/karm/issues"
+Homepage = "https://github.com/psjdeveloper/karm"
+Issues = "https://github.com/psjdeveloper/karm/issues"
 
 [tool.setuptools]
 packages = ["karm"]

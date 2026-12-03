@@ -2,7 +2,7 @@
 
 ### Set it once. Get to work.
 
-[![CI](https://github.com/hanzlabaig-dev/karm/actions/workflows/ci.yml/badge.svg)](https://github.com/hanzlabaig-dev/karm/actions/workflows/ci.yml)
+[![CI](https://github.com/psjdeveloper/karm/actions/workflows/ci.yml/badge.svg)](https://github.com/psjdeveloper/karm/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
@@ -45,7 +45,7 @@ Opening 'work'...
 Open PowerShell and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/psjdeveloper/karm/main/install.ps1 | iex
 ```
 
 The installer downloads the latest `karm.exe` from GitHub Releases, verifies its
@@ -55,7 +55,7 @@ your user PATH. No administrator rights needed.
 Install a specific version:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/install.ps1))) -Version v2.0.0
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/psjdeveloper/karm/main/install.ps1))) -Version v2.0.0
 ```
 
 ### Any platform (from source)
@@ -63,7 +63,7 @@ Install a specific version:
 Requires Python 3.9+.
 
 ```bash
-pip install git+https://github.com/hanzlabaig-dev/karm
+pip install git+https://github.com/psjdeveloper/karm
 karm --version
 ```
 
@@ -214,14 +214,14 @@ Run the installation command again - it always fetches the latest release.
 ## Uninstalling
 
 ```powershell
-irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/psjdeveloper/karm/main/uninstall.ps1 | iex
 ```
 
 This removes KARM and its PATH entry while keeping your configuration. To delete the
 configuration as well:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/hanzlabaig-dev/karm/main/uninstall.ps1))) -RemoveConfig
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/psjdeveloper/karm/main/uninstall.ps1))) -RemoveConfig
 ```
 
 ## Development
@@ -231,10 +231,10 @@ release process. Changes are tracked in [CHANGELOG.md](CHANGELOG.md).
 
 ## Project
 
-- **Repository:** https://github.com/hanzlabaig-dev/karm
-- **Releases:** https://github.com/hanzlabaig-dev/karm/releases
-- **Maintainer:** Hanzla Baig ([Hanzlabaig.real@gmail.com](mailto:Hanzlabaig.real@gmail.com))
-- Based on the original KARM by Prasoon.
+- **Repository:** https://github.com/psjdeveloper/karm
+- **Releases:** https://github.com/psjdeveloper/karm/releases
+- **Author:** Prasoon
+- **Contributor:** Hanzla Baig (KARM 2.0)
 
 ---
 
