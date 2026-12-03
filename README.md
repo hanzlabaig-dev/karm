@@ -201,7 +201,7 @@ migrated into a `default` profile automatically the first time it is loaded.
 ## Tips
 
 - **Start your day automatically:** press `Win + R`, type `shell:startup`, and create a
-  shortcut there with the target `karm work`.
+  shortcut there with the target `"%LOCALAPPDATA%\Programs\KARM\karm.exe" work`.
 - **Desktop shortcut per profile:** create a shortcut to `karm.exe` and add the profile
   name as an argument, e.g. `...\KARM\karm.exe study`.
 - **Share a setup with your team:** `karm export team.json -p work`, then teammates run

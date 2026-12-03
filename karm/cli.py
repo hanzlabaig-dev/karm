@@ -328,14 +328,13 @@ def cmd_profile(ctx: Context, args: argparse.Namespace) -> int:
         ctx.save(config)
         ui.success(f"Deleted profile '{args.name}'.")
     elif action == "rename":
-        profile = config.get(args.name)
+        config.get(args.name)
         new = validate_profile_name(args.new_name)
         if new in config.profiles:
             raise ConfigError(f"Profile '{new}' already exists.")
         config.profiles = {(new if k == args.name else k): v for k, v in config.profiles.items()}
         if config.default_profile == args.name:
             config.default_profile = new
-        del profile
         ctx.save(config)
         ui.success(f"Renamed '{args.name}' to '{new}'.")
     elif action == "default":
@@ -413,8 +412,15 @@ def cmd_edit(ctx: Context, args: argparse.Namespace) -> int:
         cmd = ["open", "-W", "-t", str(ctx.path)]
     else:
         cmd = [shutil.which("nano") or shutil.which("vi") or "vi", str(ctx.path)]
+    # Resolve .cmd/.bat launchers (e.g. VS Code's "code") which Windows can't run by bare name.
+    cmd[0] = shutil.which(cmd[0]) or cmd[0]
     ui.info(f"Opening {ctx.path} ...")
-    subprocess.call(cmd)
+    if os.path.basename(cmd[0]).lower().startswith("code"):
+        ui.info(ui.paint("Tip: set EDITOR=\"code --wait\" so KARM can validate after you close the file.", "dim"))
+    try:
+        subprocess.call(cmd)
+    except OSError as exc:
+        raise ConfigError(f"Could not start editor {cmd[0]!r}: {exc}") from exc
     try:
         ctx.load()
         ui.success("Configuration is valid.")

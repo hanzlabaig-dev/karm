@@ -18,8 +18,7 @@ def cfg(tmp_path, monkeypatch):
 @pytest.fixture
 def opened(monkeypatch):
     calls = []
-    monkeypatch.setattr(launcher, "open_item", lambda item, browser=None: calls.append((item.target, browser)))
-    # cli.launch uses the default opener bound at definition time; patch launch defaults.
+    # Replace the real opener so tests never launch browsers or apps.
     original = launcher.launch
 
     def fake_launch(items, **kw):
